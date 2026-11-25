@@ -1,0 +1,29 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# ---- Virtual environments ----
+.venv/
+venv/
+env/
+
+# ---- Jupyter ----
+.ipynb_checkpoints/
+
+# ---- Editors / OS ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ---- Model artifacts (created by future weeks, not Week 1) ----
+*.joblib
+*.pkl
+*.h5
+
+# ---- Note: data/raw/crop_data.csv is intentionally tracked so the project
+#      stays reproducible for every future week of the internship.

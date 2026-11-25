@@ -1,0 +1,42 @@
+{
+  "input_rows": 50000,
+  "checks": {
+    "missing_values": {
+      "region": 0,
+      "soil_type": 0,
+      "crop": 0,
+      "rainfall_mm": 0,
+      "temperature_c": 0,
+      "fertilizer_used": 0,
+      "irrigation_used": 0,
+      "weather_condition": 0,
+      "days_to_harvest": 0,
+      "low_yield_risk": 0
+    },
+    "duplicate_rows": 0,
+    "range_problems": [],
+    "binary_problems": [],
+    "dtype_corrections": []
+  },
+  "actions": [
+    "No missing values found - no imputation required.",
+    "No duplicate rows found - no de-duplication required.",
+    "All numeric values within plausible physical ranges - no action needed.",
+    "Binary columns (fertilizer_used, irrigation_used, low_yield_risk) contain only 0/1.",
+    "Data types corrected: none needed.",
+    "Saved cleaned dataset to C:\\Users\\muqad\\OneDrive\\Desktop\\simplera task 1\\AgriPak-Low-Yield-Risk-Prediction\\data\\processed\\crop_data_cleaned.csv."
+  ],
+  "output_rows": 50000,
+  "final_dtypes": {
+    "region": "str",
+    "soil_type": "str",
+    "crop": "str",
+    "rainfall_mm": "float64",
+    "temperature_c": "float64",
+    "fertilizer_used": "int64",
+    "irrigation_used": "int64",
+    "weather_condition": "str",
+    "days_to_harvest": "int64",
+    "low_yield_risk": "int64"
+  }
+}
