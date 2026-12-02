@@ -1,6 +1,7 @@
 # AgriPak Farms — Low-Yield Risk Prediction
 
 **Week 1: Data Preparation, Baseline Model and Leakage Detection**
+**Week 2: Honest Model Comparison with Cross-Validation**
 
 A reproducible, modular machine-learning project that predicts whether an
 agricultural field is at risk of low crop yield **before harvest**.
@@ -25,22 +26,27 @@ agricultural field is at risk of low crop yield **before harvest**.
    - [Stage 6 — Model evaluation](#stage-6--model-evaluation)
    - [Stage 7 — Leakage sanity check](#stage-7--leakage-sanity-check)
 9. [Results summary](#9-results-summary)
-10. [Reproducibility notes](#10-reproducibility-notes)
-11. [Roadmap for Weeks 2–7](#11-roadmap-for-weeks-27)
+10. [Week 2 — Model comparison with cross-validation](#10-week-2--model-comparison-with-cross-validation)
+11. [Reproducibility notes](#11-reproducibility-notes)
+12. [Roadmap for Weeks 3–7](#12-roadmap-for-weeks-37)
 
 ---
 
 ## 1. Project overview
 
-This repository contains the Week 1 deliverable of a seven-week internship
-project for AgriPak Farms. It takes a raw CSV of 50,000 field records and
-produces, through a single command:
+This repository contains the Week 1 and Week 2 deliverables of a seven-week
+internship project for AgriPak Farms. It takes a raw CSV of 50,000 field
+records and produces, through a single command:
 
 1. a validated and documented **cleaned dataset**,
 2. a stratified **train/test split** saved to disk,
 3. a **Logistic Regression baseline** trained on training data only,
 4. a written **evaluation report** with confusion matrix, and
 5. a **data-leakage report** proving the features are safe to use.
+
+Week 2 adds `src/model_comparison.py`, which compares five models with
+stratified 5-fold cross-validation and selects the project model honestly
+(see [section 10](#10-week-2--model-comparison-with-cross-validation)).
 
 Everything is deterministic (`random_state=42`), so re-running the project
 produces byte-identical results.
@@ -148,7 +154,11 @@ AgriPak-Low-Yield-Risk-Prediction/
 │   ├── train.py               <- ColumnTransformer + Pipeline + model
 │   ├── evaluation.py          <- metrics, plots, baseline report
 │   ├── leakage_check.py       <- correlation/proxy/separation screens
+│   ├── model_comparison.py    <- Week 2: 5-model CV comparison
 │   └── main.py                <- runs all stages in order
+│
+├── models/
+│   └── selected_model.joblib  <- selected Week 2 model (git-ignored)
 │
 ├── notebooks/
 │   ├── 01_exploratory_data_analysis.ipynb   <- 7 charts, executed
@@ -157,6 +167,8 @@ AgriPak-Low-Yield-Risk-Prediction/
 └── reports/
     ├── baseline_results.md    <- metrics + interpretation (generated)
     ├── leakage_report.md      <- leakage findings (generated)
+    ├── model_comparison.md    <- Week 2 CV vs test report (generated)
+    ├── model_comparison.csv   <- Week 2 comparison table (generated)
     └── confusion_matrix.png   <- test-set confusion matrix
 ```
 
@@ -191,7 +203,25 @@ This prints every stage to the console and regenerates:
 
 Expected last line: `SUCCESS - all Week 1 stages completed` (exit code 0).
 
-### 7.3 Run the notebooks
+### 7.3 Run the Week 2 model comparison
+
+```bash
+python src/model_comparison.py
+```
+
+Runs stratified 5-fold cross-validation for five models on the frozen
+training split, scores each on the held-out test set, and regenerates:
+
+- `reports/model_comparison.md` — full CV vs test report with the written
+  selection justification
+- `reports/model_comparison.csv` — the machine-readable comparison table
+- `models/selected_model.joblib` — the selected model for future weeks
+  (git-ignored, like any large artifact)
+
+Expected last line: `SUCCESS - Week 2 model comparison completed`
+(≈2 minutes on a laptop; exit code 0).
+
+### 7.4 Run the notebooks
 
 ```bash
 jupyter notebook notebooks/
@@ -205,7 +235,7 @@ jupyter nbconvert --to notebook --execute --inplace notebooks/01_exploratory_dat
 jupyter nbconvert --to notebook --execute --inplace notebooks/02_baseline_model.ipynb
 ```
 
-### 7.4 Quick verification commands
+### 7.5 Quick verification commands
 
 ```bash
 # Confirm the split really is 40,000 / 10,000 and stratified
@@ -478,7 +508,104 @@ measurable improvement.
 
 ---
 
-## 10. Reproducibility notes
+## 10. Week 2 — Model comparison with cross-validation
+
+**Code:** `src/model_comparison.py` — run with `python src/model_comparison.py`
+(≈2 minutes). Full report: `reports/model_comparison.md`, table:
+`reports/model_comparison.csv`.
+
+One baseline proves nothing, so Week 2 compares **five scikit-learn models**
+behind the *identical* preprocessing pipeline on the *frozen* Week 1 split:
+
+| Model | Estimator |
+|---|---|
+| Logistic Regression | `LogisticRegression(max_iter=1000, random_state=42)` |
+| Decision Tree | `DecisionTreeClassifier(random_state=42)` |
+| Random Forest | `RandomForestClassifier(n_estimators=300, random_state=42)` |
+| Gradient Boosting | `GradientBoostingClassifier(n_estimators=200, learning_rate=0.1, random_state=42)` |
+| KNN | `KNeighborsClassifier(n_neighbors=11)` |
+
+KNN stands in for SVM (the brief allows either) so the full 5-fold run stays
+fast on 40,000 rows while still representing the instance-based family.
+
+### 10.1 Cross-validation results — stratified 5-fold, training set only
+
+Every model's preprocessing is re-fit inside each fold (no leakage), and the
+test set is never touched during CV.
+
+| Model | Accuracy (CV) | Precision (CV) | Recall (CV) | F1 (CV) |
+|---|---|---|---|---|
+| **Logistic Regression** | **0.9208 ± 0.0024** | **0.8936 ± 0.0033** | **0.8784 ± 0.0071** | **0.8859 ± 0.0037** |
+| Gradient Boosting | 0.9193 ± 0.0027 | 0.8904 ± 0.0060 | 0.8775 ± 0.0069 | 0.8839 ± 0.0040 |
+| Random Forest | 0.9156 ± 0.0027 | 0.8915 ± 0.0044 | 0.8640 ± 0.0075 | 0.8775 ± 0.0042 |
+| Decision Tree | 0.8829 ± 0.0042 | 0.8294 ± 0.0039 | 0.8379 ± 0.0134 | 0.8336 ± 0.0071 |
+| KNN | 0.8823 ± 0.0021 | 0.8594 ± 0.0042 | 0.7935 ± 0.0085 | 0.8251 ± 0.0039 |
+
+### 10.2 Test-set scores (one evaluation after CV)
+
+| Model | Accuracy | Precision | Recall | F1 |
+|---|---|---|---|---|
+| **Logistic Regression** | 0.9187 | 0.8886 | 0.8777 | 0.8831 |
+| Gradient Boosting | 0.9181 | 0.8875 | 0.8771 | 0.8823 |
+| Random Forest | 0.9171 | 0.8931 | 0.8669 | 0.8798 |
+| Decision Tree | 0.8828 | 0.8248 | 0.8446 | 0.8346 |
+| KNN | 0.8747 | 0.8456 | 0.7854 | 0.8144 |
+
+### 10.3 CV vs test — do they disagree?
+
+Flagged when |CV mean − test| > 0.02 on any metric: **no model is flagged**.
+The largest gap is Decision Tree recall (CV 0.8379 vs test 0.8446) — well
+inside the threshold. Two observations worth noting:
+
+- **Decision Tree has the widest CV spread** (recall ± 0.0134, more than
+  double any other model): an unpruned tree is high-variance and its score
+  depends strongly on which rows land in its fold. Its test score happened
+  to land *above* its CV mean this time — the classic "one lucky split"
+  signature that CV exists to expose.
+- **KNN's test scores sit slightly below its CV means** on every metric
+  (e.g. F1 0.8251 → 0.8144): its fixed 10,000-row test set was mildly
+  *harsher* than average for an instance-based model. A reminder that a
+  single split can flatter or penalise a model by ~0.01 for no reason.
+
+The other three models agree to within ~0.003 on every metric, which
+confirms the Week 1 split was fair.
+
+### 10.4 Selected project model — and why
+
+**Selected: Logistic Regression** (selection rule declared before results:
+recall first, F1 as tie-break, stability last).
+
+| Criterion | CV mean ± std | Test |
+|---|---|---|
+| **Recall** | **0.8784 ± 0.0071** | 0.8777 |
+| **F1** | **0.8859 ± 0.0037** | 0.8831 |
+| Precision | 0.8936 ± 0.0033 | 0.8886 |
+| Accuracy | 0.9208 ± 0.0024 | 0.9187 |
+
+**Written justification.** The metric that matters most for AgriPak is
+**recall**, because the two errors are not equally expensive: a *missed*
+low-yield field means a whole harvest is lost with no warning — the
+intervention window (irrigation, fertilizer, inspection) has closed and the
+loss is realised — whereas a *false alarm* costs one field visit and some
+inputs, which is recoverable and far cheaper than a lost harvest. Recall
+counts exactly the share of at-risk fields the model catches, so the model
+with the highest cross-validated recall is chosen; F1 serves as the tie-break
+so recall cannot be gamed by flagging every field (which would bury the farm
+in false alarms and drain precision). Logistic Regression wins both: CV
+recall **0.8784** and CV F1 **0.8859**, each with the smallest or
+near-smallest standard deviation of the five models — its score does not
+depend on which fold it sees. Gradient Boosting is within 0.001 of it and
+remains the designated challenger, but its extra complexity buys no
+measurable gain, and the decision was made on CV means alone, never on the
+test score, so the numbers reflect unseen seasons rather than one lucky
+split.
+
+The selected model is persisted to `models/selected_model.joblib`
+(git-ignored) for the weeks when the trained model becomes a deliverable.
+
+---
+
+## 11. Reproducibility notes
 
 - **Fixed seed (42)** for the split and the model solver.
 - **Stratified** split keeps the 35% risk rate in both partitions.
@@ -489,22 +616,31 @@ measurable improvement.
 - Re-running `python src/main.py` regenerates every report with identical
   numbers (verified: the CLI pipeline and notebook 2 produce the same
   0.9187 / 0.8886 / 0.8777 / 0.8831).
+- Re-running `python src/model_comparison.py` regenerates
+  `reports/model_comparison.md` / `.csv` with identical CV means and
+  standard deviations (fixed seed for the CV fold shuffling too).
 - No column was invented and no original column was modified.
 
 ---
 
-## 11. Roadmap for Weeks 2–7
+## 12. Roadmap for Weeks 3–7
 
 The repository is intentionally kept simple and extensible:
 
 - `data/processed/train.csv` / `test.csv` — the frozen split every later week
-  will reuse.
-- `src/train.py` exposes `build_pipeline()`, so future weeks only need to swap
-  the estimator (Random Forest, XGBoost, …) to compare against this baseline.
+  reuses (Week 2 already does).
+- `src/train.py` exposes `build_pipeline()`; `src/model_comparison.py` shows
+  the pattern for adding a new estimator: register it in
+  `build_model_pipelines()` and everything (CV, test scoring, report) picks
+  it up automatically.
 - `src/evaluation.py` already produces the comparison artefacts
   (metrics, confusion matrix, report).
-- Model persistence (`joblib`) is planned for the week the trained model
-  becomes a deliverable; `.gitignore` already excludes `*.joblib`.
+- Model persistence is now in place: `src/model_comparison.py` saves the
+  selected model with `joblib` to `models/selected_model.joblib`
+  (`.gitignore` excludes `*.joblib`).
+- **Week 2 outcome:** Logistic Regression is the project model
+  (CV F1 0.8859 ± 0.0037, CV recall 0.8784 ± 0.0071); Gradient Boosting is
+  the challenger to beat in later weeks.
 
 ---
 
